@@ -22,6 +22,7 @@ main{max-width:900px;margin:auto;padding:14px 14px 50px}.card{background:var(--c
 .tabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}button,.btn{border:0;border-radius:14px;padding:15px 12px;font-size:17px;font-weight:800;cursor:pointer;text-decoration:none;text-align:center}
 .tab{background:#2a3140;color:#fff}.tab.active{background:var(--orange);color:#111}.primary{background:var(--orange);color:#111;width:100%}.secondary{background:var(--blue);color:#fff;width:100%}
 label{display:block;font-weight:800;margin:14px 0 6px}input,select{width:100%;padding:15px;border-radius:14px;border:2px solid var(--line);background:#0d1017;color:#fff;font-size:19px}
+.sep{border:0;border-top:2px solid var(--line);margin:22px 0 4px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:620px){.grid{grid-template-columns:1fr}h1{font-size:25px}}
 .result{border-left:8px solid var(--orange);background:#121722;border-radius:16px;padding:14px;margin:12px 0}.result h3{margin:0 0 6px;font-size:22px}.muted{color:var(--muted)}
 .actions{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.actions a{background:#fff;color:#111;border-radius:12px;padding:12px 6px;text-align:center;font-weight:900;text-decoration:none}
@@ -61,6 +62,10 @@ footer{color:var(--muted);text-align:center;padding:24px;line-height:1.5}.small{
 <p class="muted small">Al seleccionar la localidad se cargan sus lugares oficiales (IECA en Andalucía; NGBE del IGN en el resto). Necesita conexión.</p>
 <label>Buscar una referencia por nombre</label><input id="refName" placeholder="Ej.: Cortijo San Andrés">
 <br><button class="primary" id="searchRef">🔎 Buscar referencia</button>
+<hr class="sep">
+<label>Buscar por coordenadas</label><input id="coords" placeholder="Ej.: 37.1773, -3.5985" autocomplete="off" inputmode="text">
+<p class="muted small">Pega latitud, longitud (con punto o coma decimal) o coordenadas UTM huso 30, ej.: 446871, 4114709. También acepta grados, minutos y segundos.</p>
+<button class="secondary" id="searchCoords">📍 Buscar coordenadas</button>
 </div>
 <p id="status" class="status">Cargando base oficial de PK…</p>
 <div id="results"></div>
@@ -219,6 +224,86 @@ $('searchRef').onclick=async()=>{
   $('status').textContent='✅ '+list.length+' referencias encontradas.';
  }catch(e){$('status').textContent='⚠ La búsqueda de referencias necesita conexión.'}
 };
+// Coordenadas: funciones puras (inicio)
+function utm30ToLatLon(easting,northing){
+ const a=6378137,f=1/298.257223563,k0=0.9996,e2=f*(2-f),ep2=e2/(1-e2);
+ const x=easting-500000,y=northing,lon0=-3*Math.PI/180;
+ const M=y/k0,mu=M/(a*(1-e2/4-3*e2*e2/64-5*e2**3/256));
+ const e1=(1-Math.sqrt(1-e2))/(1+Math.sqrt(1-e2));
+ const fp=mu+(3*e1/2-27*e1**3/32)*Math.sin(2*mu)+(21*e1*e1/16-55*e1**4/32)*Math.sin(4*mu)+(151*e1**3/96)*Math.sin(6*mu)+(1097*e1**4/512)*Math.sin(8*mu);
+ const sinFp=Math.sin(fp),cosFp=Math.cos(fp),tanFp=Math.tan(fp);
+ const C=ep2*cosFp*cosFp,T=tanFp*tanFp;
+ const N=a/Math.sqrt(1-e2*sinFp*sinFp),R=a*(1-e2)/Math.pow(1-e2*sinFp*sinFp,1.5),D=x/(N*k0);
+ const lat=fp-(N*tanFp/R)*(D*D/2-(5+3*T+10*C-4*C*C-9*ep2)*D**4/24+(61+90*T+298*C+45*T*T-252*ep2-3*C*C)*D**6/720);
+ const lon=lon0+(D-(1+2*T+C)*D**3/6+(5-2*C+28*T-8*C*C+8*ep2+24*T*T)*D**5/120)/cosFp;
+ return{lat:lat*180/Math.PI,lon:lon*180/Math.PI};
+}
+function latLonToUtm30(lat,lon){
+ const a=6378137,f=1/298.257223563,k0=0.9996,e2=f*(2-f),ep2=e2/(1-e2);
+ const phi=lat*Math.PI/180,lam=lon*Math.PI/180,lon0=-3*Math.PI/180;
+ const sinPhi=Math.sin(phi),cosPhi=Math.cos(phi),tanPhi=Math.tan(phi);
+ const N=a/Math.sqrt(1-e2*sinPhi*sinPhi),T=tanPhi*tanPhi,C=ep2*cosPhi*cosPhi,A=(lam-lon0)*cosPhi;
+ const M=a*((1-e2/4-3*e2*e2/64-5*e2**3/256)*phi-(3*e2/8+3*e2*e2/32+45*e2**3/1024)*Math.sin(2*phi)+(15*e2*e2/256+45*e2**3/1024)*Math.sin(4*phi)-(35*e2**3/3072)*Math.sin(6*phi));
+ const easting=500000+k0*N*(A+(1-T+C)*A**3/6+(5-18*T+T*T+72*C-58*ep2)*A**5/120);
+ const northing=k0*(M+N*tanPhi*(A*A/2+(5-T+9*C+4*C*C)*A**4/24+(61-58*T+T*T+600*C-330*ep2)*A**6/720));
+ return{easting,northing};
+}
+function parseCoords(raw){
+ const s=(raw||'').trim();if(!s)return{error:'Pega unas coordenadas.'};
+ // Grados, minutos y segundos: 37°10'38"N 3°35'54"O
+ if(s.includes('°')){
+  const parts=[...s.matchAll(/(\d+(?:[.,]\d+)?)\s*°(?:\s*(\d+(?:[.,]\d+)?)\s*['′])?(?:\s*(\d+(?:[.,]\d+)?)\s*["″])?\s*([NSEOWO])?/gi)];
+  if(parts.length!==2)return{error:'Formato de grados no reconocido. Ej.: 37°10\'38"N 3°35\'54"O'};
+  const val=p=>{let v=parseFloat(p[1].replace(',','.'))+(p[2]?parseFloat(p[2].replace(',','.'))/60:0)+(p[3]?parseFloat(p[3].replace(',','.'))/3600:0);if(p[4]&&/[SWO]/i.test(p[4]))v=-v;return v};
+  let lat=val(parts[0]),lon=val(parts[1]);
+  if(parts[0][4]&&/[EWO]/i.test(parts[0][4])&&parts[1][4]&&/[NS]/i.test(parts[1][4]))[lat,lon]=[lon,lat];
+  return validateLatLon(lat,lon,'grados, minutos y segundos');
+ }
+ const zone=s.match(/(?:UTM\s*)?(\d{1,2})\s*[NT]\b/i);
+ if(zone&&+zone[1]!==30)return{error:'Solo se admite UTM huso 30, el usado en la península.'};
+ const isUtm=/UTM/i.test(s)||!!zone;
+ const clean=s.replace(/UTM/i,'').replace(/\b30\s*[NT]\b/i,'').replace(/(\d)\.(\d{3}\b)/g,'$1$2');
+ let nums;
+ const four=clean.match(/^\s*([+-]?\d+),(\d+)\s*,\s*([+-]?\d+),(\d+)\s*$/);
+ if(four&&!isUtm)nums=[parseFloat(four[1]+'.'+four[2]),parseFloat(four[3]+'.'+four[4])];
+ else{
+  const parts=clean.includes(';')?clean.split(';'):clean.split(/[\s,]+/);
+  nums=parts.filter(p=>p.trim()!=='').map(p=>parseFloat(p.trim().replace(',','.')));
+ }
+ if(nums.length!==2||nums.some(isNaN))return{error:'Formato no reconocido. Ej.: 37.1773, -3.5985 o UTM30 446871, 4114709'};
+ let[a,b]=nums,nota='';
+ if(isUtm||Math.abs(a)>1000||Math.abs(b)>1000){
+  if(a>1000000&&b<1000000){[a,b]=[b,a];nota='Parecían invertidas (norte, este): se han ordenado como este, norte.'}
+  if(a<100000||a>900000||b<3000000||b>5000000)return{error:'UTM huso 30 no válido para España. Ej.: 446871, 4114709'};
+  const p=utm30ToLatLon(a,b);return validateLatLon(p.lat,p.lon,'UTM huso 30',nota);
+ }
+ if(a>=-19&&a<=5&&b>=27&&b<=45){[a,b]=[b,a];nota='Parecían invertidas (longitud, latitud): se han ordenado como latitud, longitud.'}
+ return validateLatLon(a,b,'latitud, longitud',nota);
+}
+function validateLatLon(lat,lon,origen,nota=''){
+ if(isNaN(lat)||isNaN(lon)||lat<-90||lat>90||lon<-180||lon>180)return{error:'Coordenadas fuera de rango. La latitud va de -90 a 90 y la longitud de -180 a 180.'};
+ const fuera=lat<27||lat>44.5||lon<-18.5||lon>4.5;
+ return{lat,lon,origen,nota,fuera};
+}
+// Coordenadas: funciones puras (fin)
+function fmtDist(d){return d<1000?Math.round(d)+' m':(d/1000).toFixed(1).replace('.',',')+' km'}
+function showCoords(){
+ const r=parseCoords($('coords').value);
+ if(r.error){$('status').textContent='⚠ '+r.error;return}
+ const utm=latLonToUtm30(r.lat,r.lon);
+ let html=`<div class="result"><h3>📍 Coordenadas</h3><div><strong>${r.lat.toFixed(6)}, ${r.lon.toFixed(6)}</strong></div><div class="muted">UTM huso 30: ${Math.round(utm.easting).toLocaleString('es-ES')}, ${Math.round(utm.northing).toLocaleString('es-ES')} · Origen: ${esc(r.origen)}</div>${actions(r.lat,r.lon,'Coordenadas '+r.lat.toFixed(6)+', '+r.lon.toFixed(6))}</div>`;
+ if(DB){
+  const near=nearest(r.lat,r.lon);
+  const card=p=>`<div class="result"><h3>${p.modo?'🚆':'🛣'} ${esc(p.via)} · PK ${p.pk.toLocaleString('es-ES')}</h3><div><strong>${esc(sentidoTexto(p))}</strong></div><div class="muted">${esc(p.municipio)} · ${esc(p.provincia)} · a ${fmtDist(p.dist)}</div>${actions(p.lat,p.lon,p.via+' PK '+p.pk)}</div>`;
+  html+='<h3>PK de carretera más cercanos</h3>'+near.filter(p=>!p.modo).map(card).join('');
+  html+='<h3>PK ferroviarios más cercanos</h3>'+near.filter(p=>p.modo).map(card).join('');
+ }else html+='<div class="result">La base de PK aún se está cargando; repite la búsqueda en unos segundos para ver los PK cercanos.</div>';
+ $('results').innerHTML=html;
+ setMap(r.lat,r.lon,'Coordenadas '+r.lat.toFixed(6)+', '+r.lon.toFixed(6));
+ $('status').textContent='✅ Coordenadas localizadas.'+(r.nota?' '+r.nota:'')+(r.fuera?' ⚠ Están fuera de España: los PK cercanos pueden quedar muy lejos.':'');
+}
+$('searchCoords').onclick=showCoords;
+$('coords').addEventListener('keydown',e=>{if(e.key==='Enter')showCoords()});
 // Mapa de teselas IGN
 let mapLat=37.4,mapLon=-3.7,zoom=13,layer='vias';
 function tileUrl(z,x,y){
