@@ -8,6 +8,9 @@ compañeros con iPhone y para abrirse directa en Safari, sin intermediarios.
 - Nomenclátor comunidad → provincia → municipio, con desplegable de
   lugares de la localidad (IECA en Andalucía, NGBE del IGN en el resto)
   y búsqueda de referencias con CartoCiudad.
+- Búsqueda por coordenadas en la pestaña Nomenclátor: latitud/longitud
+  (punto o coma decimal), UTM huso 30 y grados/minutos/segundos, con
+  mapa, ficha y PK cercanos de carretera y ferrocarril.
 - Búsqueda inversa por GPS: PK más cercanos de carretera y ferrocarril.
 - Mapa IGN/CNIG (Vías y Satélite) y «Cómo llegar» en Apple Maps,
   Google Maps y Waze.
