@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>PK Buscador Web · Localiza la Emergencia</title>
+<meta name="description" content="Puntos kilométricos de carretera y ferrocarril de toda España, con nomenclátor. Gratis para equipos sanitarios.">
+<meta name="theme-color" content="#ff6a00">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.jpg">
+<link rel="apple-touch-icon" href="icon.jpg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PK Buscador">
+<style>
+:root{--orange:#ff6a00;--blue:#0000ba;--bg:#10131a;--card:#1b202b;--text:#fff;--muted:#c7cedb;--line:#394153}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
+header{display:flex;gap:14px;align-items:center;padding:16px;background:linear-gradient(135deg,var(--orange),#ff8a00);color:#111}
+header img{width:76px;height:76px;border-radius:18px;object-fit:cover;box-shadow:0 4px 18px #0005}
+h1{margin:0;font-size:30px;line-height:1;color:var(--blue)}header p{margin:5px 0 0;font-weight:700}
+main{max-width:900px;margin:auto;padding:14px 14px 50px}.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;margin:14px 0}
+.tabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}button,.btn{border:0;border-radius:14px;padding:15px 12px;font-size:17px;font-weight:800;cursor:pointer;text-decoration:none;text-align:center}
+.tab{background:#2a3140;color:#fff}.tab.active{background:var(--orange);color:#111}.primary{background:var(--orange);color:#111;width:100%}.secondary{background:var(--blue);color:#fff;width:100%}
+label{display:block;font-weight:800;margin:14px 0 6px}input,select{width:100%;padding:15px;border-radius:14px;border:2px solid var(--line);background:#0d1017;color:#fff;font-size:19px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:620px){.grid{grid-template-columns:1fr}h1{font-size:25px}}
+.result{border-left:8px solid var(--orange);background:#121722;border-radius:16px;padding:14px;margin:12px 0}.result h3{margin:0 0 6px;font-size:22px}.muted{color:var(--muted)}
+.actions{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.actions a{background:#fff;color:#111;border-radius:12px;padding:12px 6px;text-align:center;font-weight:900;text-decoration:none}
+#mapWrap{position:relative;height:430px;overflow:hidden;border-radius:18px;background:#222;border:2px solid var(--line)}#map{position:absolute;inset:0}
+.tile{position:absolute;width:256px;height:256px}.pin{position:absolute;left:50%;top:50%;transform:translate(-50%,-100%);font-size:46px;filter:drop-shadow(0 3px 3px #000);z-index:5}
+.mapBtns{position:absolute;right:10px;top:10px;z-index:6;display:grid;gap:8px}.mapBtns button{width:52px;height:52px;padding:0;background:#fff;color:#111;font-size:26px}
+.layers{position:absolute;left:10px;top:10px;z-index:6;display:flex;gap:6px}.layers button{padding:10px;background:#111d;color:#fff}.layers button.active{background:var(--orange);color:#111}
+.notice{background:#fff3d6;color:#231600;border-radius:16px;padding:14px;margin:14px 0;font-weight:650}.hidden{display:none!important}
+footer{color:var(--muted);text-align:center;padding:24px;line-height:1.5}.small{font-size:14px}.status{font-weight:800;color:#ffb26b}
+</style>
+</head>
+<body>
+<header><img src="icon.jpg" alt="Logo original de PK Buscador"><div><h1>PK Buscador</h1><p>Localiza la Emergencia · con Nomenclátor</p></div></header>
+<main>
+<div id="androidBox" class="notice hidden"><strong>¿Estás en Android?</strong><br>La app Android funciona sin conexión con toda la base dentro del móvil.<br><br><a class="btn primary" href="https://github.com/TES-JA-NAVARRO/PK-Buscador/releases/latest">⬇ Descargar la app Android</a></div>
+<div id="iosBox" class="notice hidden"><strong>En iPhone:</strong> abre esta página en Safari, toca Compartir y «Añadir a pantalla de inicio».<br>En iOS la web necesita conexión para el mapa y el nomenclátor; no es posible el offline total de la app Android. La búsqueda de PK se guarda en caché tras la primera carga.</div>
+
+<section class="card">
+<div class="tabs">
+<button class="tab active" data-mode="0">🛣 Carretera</button>
+<button class="tab" data-mode="1">🚆 Ferrocarril</button>
+<button class="tab" data-mode="nom">📍 Nomenclátor</button>
+</div>
+<div id="pkForm">
+<div class="grid">
+<div><label id="viaLabel">Carretera</label><input id="via" placeholder="Ej.: A-92" autocomplete="off" list="vias"><datalist id="vias"></datalist></div>
+<div><label>Punto kilométrico</label><input id="pk" inputmode="decimal" placeholder="Ej.: 200"></div>
+</div>
+<br><button class="primary" id="search">🔎 Buscar PK</button>
+<br><br><button class="secondary" id="gps">◎ PK cerca de mí (GPS)</button>
+</div>
+<div id="nomForm" class="hidden">
+<label>Comunidad autónoma</label><select id="comunidad"></select>
+<label>Provincia</label><select id="provincia"></select>
+<label>Municipio / localidad</label><select id="municipio"></select>
+<label>Lugares de la localidad</label><select id="lugar"><option value="">Elige primero una localidad…</option></select>
+<p class="muted small">Al seleccionar la localidad se cargan sus lugares oficiales (IECA en Andalucía; NGBE del IGN en el resto). Necesita conexión.</p>
+<label>Buscar una referencia por nombre</label><input id="refName" placeholder="Ej.: Cortijo San Andrés">
+<br><button class="primary" id="searchRef">🔎 Buscar referencia</button>
+</div>
+<p id="status" class="status">Cargando base oficial de PK…</p>
+<div id="results"></div>
+</section>
+
+<section class="card">
+<h2>Mapa</h2>
+<div id="mapWrap"><div id="map"></div><div class="pin">📍</div>
+<div class="layers"><button data-layer="vias" class="active">Vías</button><button data-layer="sat">Satélite</button></div>
+<div class="mapBtns"><button id="zin">+</button><button id="zout">−</button></div></div>
+<p id="mapInfo" class="muted">Busca un PK o un lugar para verlo aquí antes de darle a «Cómo llegar».</p>
+</section>
+
+<section class="card"><h2>Ayuda</h2>
+<p><strong>iPhone / iPad:</strong> Safari → Compartir → «Añadir a pantalla de inicio». Quedará como una app más. En iOS no es posible la función offline total: el mapa y el nomenclátor necesitan conexión. La base de PK se guarda en caché después de la primera visita para poder buscar PK sin red.</p>
+<p><strong>Android:</strong> usa el botón de descarga para instalar la app completa, offline total, desde GitHub.</p>
+<p class="muted">Datos PK: IGN/CNIG, Redes de Transporte (IGR-RT), CC BY 4.0. Topónimos: IECA, CartoCiudad y NGBE (IGN/CNIG). Verifica siempre el punto en el mapa antes de salir.</p>
+</section>
+</main>
+<footer>Desarrollo conjunto de TES JA NAVARRO SABORIDO &amp; MUSE<br><span class="small">© 2026 TES JA NAVARRO SABORIDO. Uso personal gratuito; uso comercial o redistribución solo con autorización previa del autor.</span></footer>
+<script>
+const $=id=>document.getElementById(id);
+const ua=navigator.userAgent;
+if(/Android/i.test(ua))$('androidBox').classList.remove('hidden');
+if(/iPhone|iPad|iPod/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))$('iosBox').classList.remove('hidden');
+let DB=null,TERR=null,mode=0,index=new Map(),places=[];
+const norm=s=>(s||'').toString().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const esc=s=>(s||'').toString().replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function rec(r){const d=DB.dictionaries;return{via:d.carreteras[r[0]],pk:r[1]/1000,lat:r[2]/1e6,lon:r[3]/1e6,sentido:d.sentidos[r[4]]||'',provincia:d.provincias[r[5]]||'',municipio:d.municipios[r[6]]||'',nombre:d.nombres[r[7]]||'',modo:r[8],sentidoCodigo:r[9],hacia:r[10]>=0?(d.hacia[r[10]]||''):''}}
+async function load(){
+ try{
+  [DB,TERR]=await Promise.all([fetch('data/pk.json').then(r=>r.json()),fetch('data/territorios.json').then(r=>r.json())]);
+  for(const r of DB.records){const k=r[8]+'|'+norm(DB.dictionaries.carreteras[r[0]]);if(!index.has(k))index.set(k,[]);index.get(k).push(r)}
+  $('status').textContent='✅ '+DB.count.toLocaleString('es-ES')+' PK oficiales cargados. Tras esta visita, la búsqueda de PK queda en caché.';
+  fillTerritories();updateViaList();
+ }catch(e){$('status').textContent='⚠ No se pudo cargar la base. Revisa la conexión y recarga.'}
+}
+function updateViaList(){
+ const set=new Set();for(const r of DB.records)if(r[8]==mode)set.add(DB.dictionaries.carreteras[r[0]]);
+ $('vias').innerHTML=[...set].slice(0,4000).map(v=>`<option value="${esc(v)}">`).join('');
+}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{
+ document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');
+ if(b.dataset.mode==='nom'){$('pkForm').classList.add('hidden');$('nomForm').classList.remove('hidden')}
+ else{mode=+b.dataset.mode;$('pkForm').classList.remove('hidden');$('nomForm').classList.add('hidden');$('viaLabel').textContent=mode?'Línea de ferrocarril':'Carretera';$('via').placeholder=mode?'Ej.: 400':'Ej.: A-92';if(DB)updateViaList()}
+});
+function sentidoTexto(p){
+ if(p.modo===1)return 'PK ferroviario';
+ if(p.sentidoCodigo===1)return 'Calzada sentido creciente'+(p.hacia?' · hacia '+p.hacia:'');
+ if(p.sentidoCodigo===2)return 'Calzada sentido decreciente'+(p.hacia?' · hacia '+p.hacia:'');
+ if(p.sentidoCodigo===3)return 'Ambos sentidos (calzada única probable)';
+ return p.sentido||'Sentido sin determinar';
+}
+function actions(lat,lon,label){
+ const q=encodeURIComponent(lat+','+lon);
+ return `<div class="actions">
+ <a href="https://maps.apple.com/?daddr=${q}&q=${encodeURIComponent(label)}">Apple Maps</a>
+ <a href="https://www.google.com/maps/dir/?api=1&destination=${q}">Google Maps</a>
+ <a href="https://waze.com/ul?ll=${q}&navigate=yes">Waze</a></div>`;
+}
+function showPoint(title,sub,lat,lon,extra=''){
+ $('results').innerHTML=`<div class="result"><h3>${esc(title)}</h3><div>${esc(sub)}</div><div class="muted">${lat.toFixed(6)}, ${lon.toFixed(6)} ${extra}</div>${actions(lat,lon,title)}</div>`;
+ setMap(lat,lon,title);
+}
+function showPK(list,note=''){
+ if(!list.length){$('results').innerHTML='<div class="result"><h3>Sin resultados</h3>Comprueba la vía y el PK.</div>';return}
+ $('results').innerHTML=(note?`<p class="muted">${esc(note)}</p>`:'')+list.map(p=>`<div class="result"><h3>${esc(p.via)} · PK ${p.pk.toLocaleString('es-ES')}</h3>
+ <div><strong>${esc(sentidoTexto(p))}</strong></div><div class="muted">${esc(p.municipio)} · ${esc(p.provincia)}${p.nombre?' · '+esc(p.nombre):''}</div>
+ <div class="muted">${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}</div>${actions(p.lat,p.lon,p.via+' PK '+p.pk)}</div>`).join('');
+ setMap(list[0].lat,list[0].lon,list[0].via+' PK '+list[0].pk);
+}
+$('search').onclick=()=>{
+ if(!DB)return;const via=norm($('via').value),pk=parseFloat(($('pk').value||'').replace(',','.'));
+ if(!via||isNaN(pk)){$('status').textContent='Escribe vía y PK.';return}
+ const rows=index.get(mode+'|'+via)||[];
+ let exact=rows.filter(r=>Math.abs(r[1]/1000-pk)<0.0015).map(rec);
+ if(exact.length){showPK(exact,exact.length>1?'Se muestran las dos calzadas / sentidos encontrados: elige la correcta en el mapa.':'');return}
+ if(!rows.length){showPK([]);return}
+ const sorted=[...rows].sort((a,b)=>Math.abs(a[1]/1000-pk)-Math.abs(b[1]/1000-pk)).slice(0,4).map(rec);
+ showPK(sorted,'No existe ese PK exacto en la base oficial; estos son los más cercanos de la vía. No es una interpolación.');
+};
+function hav(lat1,lon1,lat2,lon2){const R=6371000,t=x=>x*Math.PI/180;const a=Math.sin(t(lat2-lat1)/2)**2+Math.cos(t(lat1))*Math.cos(t(lat2))*Math.sin(t(lon2-lon1)/2)**2;return 2*R*Math.asin(Math.sqrt(a))}
+function nearest(lat,lon){
+ const best={0:[],1:[]};
+ for(const r of DB.records){const d=hav(lat,lon,r[2]/1e6,r[3]/1e6);const arr=best[r[8]];arr.push([d,r]);if(arr.length>30){arr.sort((a,b)=>a[0]-b[0]);arr.length=10}}
+ return [0,1].flatMap(m=>best[m].sort((a,b)=>a[0]-b[0]).slice(0,3).map(([d,r])=>({...rec(r),dist:d})));
+}
+$('gps').onclick=()=>{
+ if(!DB)return;$('status').textContent='Obteniendo GPS…';
+ navigator.geolocation.getCurrentPosition(pos=>{
+  const{latitude:lat,longitude:lon}=pos.coords;const list=nearest(lat,lon);
+  $('results').innerHTML='<h3>PK más cercanos a tu GPS</h3>'+list.map(p=>`<div class="result"><h3>${p.modo?'🚆':'🛣'} ${esc(p.via)} · PK ${p.pk}</h3><div>${esc(sentidoTexto(p))}</div><div class="muted">${esc(p.municipio)} · ${esc(p.provincia)} · a ${Math.round(p.dist)} m</div>${actions(p.lat,p.lon,p.via+' PK '+p.pk)}</div>`).join('');
+  setMap(lat,lon,'Tu posición GPS');$('status').textContent='✅ GPS obtenido.';
+ },()=>{$('status').textContent='⚠ No se pudo obtener el GPS. Revisa el permiso de ubicación.'},{enableHighAccuracy:true,timeout:15000});
+};
+// Nomenclátor
+function fillTerritories(){
+ $('comunidad').innerHTML='<option value="">Elige comunidad…</option>'+TERR.comunidades.map((c,i)=>`<option value="${i}">${esc(c.nombre)}</option>`).join('');
+ $('provincia').innerHTML='<option value="">Elige provincia…</option>';$('municipio').innerHTML='<option value="">Elige municipio…</option>';
+}
+$('comunidad').onchange=()=>{const c=TERR.comunidades[$('comunidad').value];
+ $('provincia').innerHTML='<option value="">Elige provincia…</option>'+(c?c.provincias.map((p,i)=>`<option value="${i}">${esc(p.nombre)}</option>`).join(''):'');
+ $('municipio').innerHTML='<option value="">Elige municipio…</option>'};
+$('provincia').onchange=()=>{const c=TERR.comunidades[$('comunidad').value],p=c?.provincias[$('provincia').value];
+ $('municipio').innerHTML='<option value="">Elige municipio…</option>'+(p?p.municipios.map((m,i)=>`<option value="${i}">${esc(m.nombre)}</option>`).join(''):'')};
+function selectedTerritory(){const c=TERR.comunidades[$('comunidad').value],p=c?.provincias[$('provincia').value],m=p?.municipios[$('municipio').value];return{c,p,m}}
+$('municipio').onchange=async()=>{
+ const{c,p,m}=selectedTerritory();if(!m)return;
+ $('lugar').innerHTML='<option>Cargando lugares…</option>';$('status').textContent='Cargando lugares de '+m.nombre+'…';
+ try{
+  places=c.nombre==='Andalucía'?await placesAndalucia(p.nombre,m.nombre):await placesNGBE(m.nombre);
+  places.sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
+  $('lugar').innerHTML='<option value="">Elige un lugar ('+places.length+')…</option>'+places.map((x,i)=>`<option value="${i}">${esc(x.nombre)}${x.tipo?' · '+esc(x.tipo):''}</option>`).join('');
+  $('status').textContent='✅ '+places.length+' lugares cargados en '+m.nombre+'.';
+ }catch(e){$('lugar').innerHTML='<option value="">No se pudieron cargar</option>';$('status').textContent='⚠ El nomenclátor necesita conexión y no respondió.'}
+};
+$('lugar').onchange=()=>{const x=places[$('lugar').value];if(x)showPlace(x)};
+function showPlace(x){
+ const near=DB?nearest(x.lat,x.lon).slice(0,2):[];
+ showPoint(x.nombre,(x.tipo?x.tipo+' · ':'')+x.municipio+' · '+x.provincia,x.lat,x.lon,'· Fuente: '+x.fuente);
+ if(near.length)$('results').innerHTML+='<h3>PK cercanos</h3>'+near.map(p=>`<div class="result"><h3>${p.modo?'🚆':'🛣'} ${esc(p.via)} · PK ${p.pk}</h3><div class="muted">${esc(p.municipio)} · a ${(p.dist/1000).toFixed(1)} km</div>${actions(p.lat,p.lon,p.via+' PK '+p.pk)}</div>`).join('');
+}
+async function placesAndalucia(provincia,municipio){
+ const like=(prop,val)=>`<PropertyIsLike wildCard="%" singleChar="_" escapeChar="!" matchCase="false"><PropertyName>app:${prop}</PropertyName><Literal>${esc(val)}</Literal></PropertyIsLike>`;
+ const filter=`<Filter xmlns="http://www.opengis.net/ogc" xmlns:app="http://www.deegree.org/app"><And>${like('provincia',provincia)}${like('municipio',municipio)}</And></Filter>`;
+ const u=new URL('https://www.ideandalucia.es/wfs-nga/services');
+ u.search=new URLSearchParams({service:'WFS',version:'1.1.0',request:'GetFeature',typeName:'app:Entidad',maxFeatures:'2000',srsName:'EPSG:4326',namespace:'xmlns(app=http://www.deegree.org/app)',filter});
+ const txt=await(await fetch(u)).text();const out=[];
+ for(const part of txt.split('<gml:featureMember>')){
+  const pos=part.match(/<gml:pos[^>]*>\s*(-?[\d.]+)\s+(-?[\d.]+)\s*<\/gml:pos>/);if(!pos)continue;
+  const get=t=>{const m=part.match(new RegExp('<app:'+t+'>(.*?)</app:'+t+'>','s'));return m?m[1].trim():''};
+  if(get('nombre'))out.push({nombre:get('nombre'),tipo:get('tipo'),municipio:get('municipio'),provincia:get('provincia'),lat:+pos[2],lon:+pos[1],fuente:'IECA'});
+ }
+ return out;
+}
+async function placesNGBE(municipio){
+ // Caja aproximada desde los PK oficiales del municipio.
+ let minLat=90,maxLat=-90,minLon=180,maxLon=-180,found=0;
+ for(const r of DB.records){if(norm(DB.dictionaries.municipios[r[6]])===norm(municipio)){found++;minLat=Math.min(minLat,r[2]/1e6);maxLat=Math.max(maxLat,r[2]/1e6);minLon=Math.min(minLon,r[3]/1e6);maxLon=Math.max(maxLon,r[3]/1e6)}}
+ if(!found)throw new Error('sin caja');
+ const m=0.035,bbox=[minLon-m,minLat-m,maxLon+m,maxLat+m].join(',');
+ const j=await(await fetch('https://api-features.ign.es/collections/namedplace/items?limit=1000&bbox='+bbox)).json();
+ return (j.features||[]).map(f=>({nombre:f.properties.etiqueta,tipo:f.properties.tipo,municipio,provincia:selectedTerritory().p?.nombre||'',lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],fuente:'NGBE · IGN'}));
+}
+$('searchRef').onclick=async()=>{
+ const q=$('refName').value.trim();if(!q)return;const{c,p,m}=selectedTerritory();
+ $('status').textContent='Buscando referencia…';
+ try{
+  const u=new URL('https://www.cartociudad.es/geocoder/api/geocoder/candidates');
+  u.search=new URLSearchParams({q,limit:'30',no_process:'municipio,provincia,comunidad autonoma,callejero,carretera,portal,expendeduria,punto_recarga_electrica',...(p?{provincia_filter:p.nombre}:{}),...(m?{municipio_filter:m.nombre}:{})});
+  const j=await(await fetch(u)).json();
+  const list=(Array.isArray(j)?j:[]).filter(x=>['toponimo','ngbe','poblacion'].includes(x.type));
+  if(!list.length){$('results').innerHTML='<div class="result">Sin resultados para esa referencia.</div>';return}
+  $('results').innerHTML=list.map((x,i)=>`<div class="result"><h3>${esc((x.address||'').split(',')[0])}</h3><div class="muted">${esc(x.muni||'')} · ${esc(x.province||'')}</div><button class="secondary" data-ref="${i}">Ver en el mapa</button></div>`).join('');
+  document.querySelectorAll('[data-ref]').forEach(b=>b.onclick=()=>{const x=list[+b.dataset.ref];showPlace({nombre:(x.address||'').split(',')[0],tipo:'Referencia',municipio:x.muni||'',provincia:x.province||'',lat:x.lat,lon:x.lng,fuente:'CartoCiudad'})});
+  $('status').textContent='✅ '+list.length+' referencias encontradas.';
+ }catch(e){$('status').textContent='⚠ La búsqueda de referencias necesita conexión.'}
+};
+// Mapa de teselas IGN
+let mapLat=37.4,mapLon=-3.7,zoom=13,layer='vias';
+function tileUrl(z,x,y){
+ if(layer==='sat')return `https://www.ign.es/wmts/pnoa-ma?layer=OI.OrthoimageCoverage&style=default&tilematrixset=GoogleMapsCompatible&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image/jpeg&TileMatrix=${z}&TileCol=${x}&TileRow=${y}`;
+ return `https://www.ign.es/wmts/ign-base?layer=IGNBaseTodo&style=default&tilematrixset=GoogleMapsCompatible&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image/png&TileMatrix=${z}&TileCol=${x}&TileRow=${y}`;
+}
+function drawMap(){
+ const wrap=$('mapWrap'),w=wrap.clientWidth,h=wrap.clientHeight,n=2**zoom;
+ const cx=(mapLon+180)/360*n*256,cy=(1-Math.log(Math.tan(mapLat*Math.PI/180)+1/Math.cos(mapLat*Math.PI/180))/Math.PI)/2*n*256;
+ let html='';
+ for(let x=Math.floor((cx-w/2)/256);x<=Math.floor((cx+w/2)/256);x++)
+  for(let y=Math.floor((cy-h/2)/256);y<=Math.floor((cy+h/2)/256);y++)
+   html+=`<img class="tile" alt="" src="${tileUrl(zoom,x,y)}" style="left:${x*256-(cx-w/2)}px;top:${y*256-(cy-h/2)}px">`;
+ $('map').innerHTML=html;
+}
+function setMap(lat,lon,label){mapLat=lat;mapLon=lon;zoom=Math.max(zoom,14);$('mapInfo').textContent=label+' · '+lat.toFixed(6)+', '+lon.toFixed(6)+' · Mapa IGN/CNIG';drawMap();$('mapWrap').scrollIntoView({behavior:'smooth',block:'center'})}
+$('zin').onclick=()=>{zoom=Math.min(18,zoom+1);drawMap()};$('zout').onclick=()=>{zoom=Math.max(6,zoom-1);drawMap()};
+document.querySelectorAll('[data-layer]').forEach(b=>b.onclick=()=>{layer=b.dataset.layer;document.querySelectorAll('[data-layer]').forEach(x=>x.classList.toggle('active',x===b));drawMap()});
+addEventListener('resize',drawMap);drawMap();load();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
