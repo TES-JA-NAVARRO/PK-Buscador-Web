@@ -22,3 +22,5 @@ App Android (offline total): https://github.com/TES-JA-NAVARRO/PK-Buscador/relea
 Desarrollo conjunto de TES JA NAVARRO SABORIDO & MUSE.
 Uso personal gratuito; uso comercial solo con autorización del autor.
 Datos: IGN/CNIG CC BY 4.0 e IECA.
+
+Contador de visitas sin cookies (hits.sh): https://hits.sh/tes-ja-navarro.github.io/PK-Buscador-Web/
