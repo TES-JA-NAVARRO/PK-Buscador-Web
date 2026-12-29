@@ -1,4 +1,4 @@
-const CACHE = 'pk-buscador-web-v2';
+const CACHE = 'pk-buscador-web-v3';
 const ASSETS = ['./', 'index.html', 'manifest.webmanifest', 'icon.jpg', 'data/pk.json', 'data/territorios.json'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
