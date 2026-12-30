@@ -16,7 +16,7 @@ compañeros con iPhone y para abrirse directa en Safari, sin intermediarios.
   Google Maps y Waze.
 - Botón de descarga de la app Android solo en Android.
 - Instalable en pantalla de inicio (manifest + service worker). La base
-  de 222.875 PK se guarda en caché tras la primera visita; el mapa y el
+  de 222.945 PK se guarda en caché tras la primera visita; el mapa y el
   nomenclátor necesitan conexión. En iOS no es posible el offline total
   de la app Android.
 
