@@ -19,7 +19,7 @@ header{display:flex;gap:14px;align-items:center;padding:16px;background:linear-g
 header img{width:76px;height:76px;border-radius:18px;object-fit:cover;box-shadow:0 4px 18px #0005}
 h1{margin:0;font-size:30px;line-height:1;color:var(--blue)}header p{margin:5px 0 0;font-weight:700}
 main{max-width:900px;margin:auto;padding:14px 14px 50px}.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;margin:14px 0}
-.tabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}button,.btn{border:0;border-radius:14px;padding:15px 12px;font-size:17px;font-weight:800;cursor:pointer;text-decoration:none;text-align:center}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%}.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:76px;padding:10px 4px;font-size:clamp(14px,4vw,17px);line-height:1.1;text-align:center;white-space:nowrap}.tab .ico{font-size:24px;line-height:1}button,.btn{border:0;border-radius:14px;padding:15px 12px;font-size:17px;font-weight:800;cursor:pointer;text-decoration:none;text-align:center}
 .tab{background:#2a3140;color:#fff}.tab.active{background:var(--orange);color:#111}.primary{background:var(--orange);color:#111;width:100%}.secondary{background:var(--blue);color:#fff;width:100%}
 label{display:block;font-weight:800;margin:14px 0 6px}input,select{width:100%;padding:15px;border-radius:14px;border:2px solid var(--line);background:#0d1017;color:#fff;font-size:19px}
 .sep{border:0;border-top:2px solid var(--line);margin:22px 0 4px}
@@ -35,17 +35,16 @@ footer{color:var(--muted);text-align:center;padding:24px;line-height:1.5}.small{
 </style>
 </head>
 <body>
-<header><img src="icon.jpg" alt="Logo original de PK Buscador"><div><h1>PK Buscador</h1><p>Localiza la Emergencia · con Nomenclátor</p></div></header>
+<header><img src="icon.jpg" alt="Logo original de PK Buscador"><div><h1>PK Buscador</h1><p>Localiza la Emergencia · con Referencia</p></div></header>
 <main>
-<div class="notice">⚖️ <strong>Herramienta privada de apoyo, no oficial.</strong> No sustituye a la central, los protocolos ni las órdenes del servicio. Los datos pueden contener errores o estar desactualizados: verifica siempre la ubicación antes de actuar. No la uses conduciendo. En una emergencia, llama al 112. <a href="legal.html">Aviso legal y privacidad</a> · <a href="mailto:pkbuscador@gmail.com">pkbuscador@gmail.com</a></div>
 <div id="androidBox" class="notice hidden"><strong>¿Estás en Android?</strong><br>La app Android funciona sin conexión con toda la base dentro del móvil.<br><br><a class="btn primary" href="https://github.com/TES-JA-NAVARRO/PK-Buscador/releases/latest">⬇ Descargar la app Android</a></div>
 <div id="iosBox" class="notice hidden"><strong>En iPhone:</strong> abre esta página en Safari, toca Compartir y «Añadir a pantalla de inicio».<br>En iOS la web necesita conexión para el mapa y el nomenclátor; no es posible el offline total de la app Android. La búsqueda de PK se guarda en caché tras la primera carga.</div>
 
 <section class="card">
 <div class="tabs">
-<button class="tab active" data-mode="0">🛣 Carretera</button>
-<button class="tab" data-mode="1">🚆 Ferrocarril</button>
-<button class="tab" data-mode="nom">📍 Nomenclátor</button>
+<button class="tab active" data-mode="0"><span class="ico">🛣</span><span>Carretera</span></button>
+<button class="tab" data-mode="1"><span class="ico">🚆</span><span>Ferrocarril</span></button>
+<button class="tab" data-mode="nom"><span class="ico">📍</span><span>Referencia</span></button>
 </div>
 <div id="pkForm">
 <div class="grid">
@@ -86,7 +85,7 @@ footer{color:var(--muted);text-align:center;padding:24px;line-height:1.5}.small{
 <p class="muted">Datos PK: IGN/CNIG, Redes de Transporte (IGR-RT), CC BY 4.0. Topónimos: IECA, CartoCiudad y NGBE (IGN/CNIG). Verifica siempre el punto en el mapa antes de salir.</p>
 </section>
 </main>
-<footer><img src="https://hits.sh/tes-ja-navarro.github.io/PK-Buscador-Web.svg?view=today-total&amp;label=visitas&amp;color=ff7a00&amp;labelColor=0000ba" alt="Contador de visitas" height="20" loading="lazy" referrerpolicy="no-referrer"><br>Desarrollo conjunto de TES JA NAVARRO SABORIDO &amp; MUSE<br><span class="small">© 2026 TES JA NAVARRO SABORIDO. Uso personal gratuito; uso comercial o redistribución solo con autorización previa del autor.<br><a href="legal.html" style="color:#ffb26b">Aviso legal, descargo de responsabilidad y privacidad</a> · Contacto: <a href="mailto:pkbuscador@gmail.com" style="color:#ffb26b">pkbuscador@gmail.com</a></span></footer>
+<footer><img src="https://hits.sh/tes-ja-navarro.github.io/PK-Buscador-Web.svg?view=today-total&amp;label=visitas&amp;color=ff7a00&amp;labelColor=0000ba" alt="Contador de visitas" height="20" loading="lazy" referrerpolicy="no-referrer"><br>Desarrollo conjunto de TES JA NAVARRO SABORIDO &amp; MUSE<br><span class="small">© 2026 TES JA NAVARRO SABORIDO. Uso personal gratuito; uso comercial o redistribución solo con autorización previa del autor.<br><a href="legal.html" style="color:#ffb26b">Aviso legal, descargo de responsabilidad y privacidad</a> · Contacto: <a href="mailto:pkbuscador@gmail.com" style="color:#ffb26b">pkbuscador@gmail.com</a></span><p class="small" style="max-width:760px;margin:14px auto 0">⚖️ Herramienta privada de apoyo, no oficial. No sustituye a la central, los protocolos ni las órdenes del servicio. Los datos pueden contener errores o estar desactualizados: verifica siempre la ubicación antes de actuar. No la uses conduciendo. En una emergencia, llama al 112.</p></footer>
 <script>
 const $=id=>document.getElementById(id);
 const ua=navigator.userAgent;
