@@ -100,13 +100,30 @@ async function load(){
   [DB,TERR]=await Promise.all([fetch('data/pk.json').then(r=>r.json()),fetch('data/territorios.json').then(r=>r.json())]);
   for(const r of DB.records){const k=r[8]+'|'+norm(DB.dictionaries.carreteras[r[0]]);if(!index.has(k))index.set(k,[]);index.get(k).push(r)}
   $('status').textContent='✅ '+DB.count.toLocaleString('es-ES')+' PK oficiales cargados. Tras esta visita, la búsqueda de PK queda en caché.';
-  fillTerritories();updateViaList();
+  fillTerritories();buildViaLists();updateViaList();
  }catch(e){$('status').textContent='⚠ No se pudo cargar la base. Revisa la conexión y recarga.'}
 }
-function updateViaList(){
- const set=new Set();for(const r of DB.records)if(r[8]==mode)set.add(DB.dictionaries.carreteras[r[0]]);
- $('vias').innerHTML=[...set].slice(0,4000).map(v=>`<option value="${esc(v)}">`).join('');
+let viasPorModo={0:[],1:[]};
+function buildViaLists(){
+ const sets={0:new Set(),1:new Set()};
+ for(const r of DB.records)sets[r[8]].add(DB.dictionaries.carreteras[r[0]]);
+ for(const m of[0,1])viasPorModo[m]=[...sets[m]].sort((a,b)=>a.localeCompare(b,'es',{numeric:true}));
 }
+function updateViaList(){
+ // Filtrado dinámico: la lista completa (15.000+ vías) no cabe en un
+ // datalist truncado; se muestran las coincidencias con lo escrito,
+ // primero las que empiezan por el texto y luego las que lo contienen.
+ const q=norm($('via').value),todas=viasPorModo[mode]||[];
+ let lista;
+ if(!q)lista=todas.slice(0,100);
+ else{
+  const prefijo=[],contiene=[];
+  for(const v of todas){const n=norm(v);if(n.startsWith(q))prefijo.push(v);else if(n.includes(q))contiene.push(v);if(prefijo.length>=100)break}
+  lista=prefijo.concat(contiene).slice(0,100);
+ }
+ $('vias').innerHTML=lista.map(v=>`<option value="${esc(v)}">`).join('');
+}
+$('via').addEventListener('input',()=>{if(DB)updateViaList()});
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{
  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');
  if(b.dataset.mode==='nom'){$('pkForm').classList.add('hidden');$('nomForm').classList.remove('hidden')}
