@@ -52,7 +52,7 @@ footer{color:var(--muted);text-align:center;padding:24px;line-height:1.5}.small{
 <div><label id="viaLabel">Carretera</label><input id="via" placeholder="Ej.: A-92" autocomplete="off" list="vias"><datalist id="vias"></datalist></div>
 <div><label>Punto kilométrico</label><input id="pk" inputmode="decimal" placeholder="Ej.: 200"></div>
 </div>
-<br><button class="primary" id="search">🔎 Buscar PK</button>
+<br><button type="button" class="primary" id="search">🔎 Buscar</button>
 <br><br><button class="secondary" id="gps">◎ PK cerca de mí (GPS)</button>
 </div>
 <div id="nomForm" class="hidden">
@@ -144,27 +144,31 @@ function actions(lat,lon,label){
  <a href="https://www.google.com/maps/dir/?api=1&destination=${q}">Google Maps</a>
  <a href="https://waze.com/ul?ll=${q}&navigate=yes">Waze</a></div>`;
 }
+function showResults(){requestAnimationFrame(()=>$('results').scrollIntoView({behavior:'smooth',block:'start'}))}
 function showPoint(title,sub,lat,lon,extra=''){
  $('results').innerHTML=`<div class="result"><h3>${esc(title)}</h3><div>${esc(sub)}</div><div class="muted">${lat.toFixed(6)}, ${lon.toFixed(6)} ${extra}</div>${actions(lat,lon,title)}</div>`;
- setMap(lat,lon,title);
+ setMap(lat,lon,title);showResults();
 }
 function showPK(list,note=''){
- if(!list.length){$('results').innerHTML='<div class="result"><h3>Sin resultados</h3>Comprueba la vía y el PK.</div>';return}
+ if(!list.length){$('results').innerHTML='<div class="result"><h3>Sin resultados</h3>Comprueba la vía y el PK.</div>';showResults();return}
  $('results').innerHTML=(note?`<p class="muted">${esc(note)}</p>`:'')+list.map(p=>`<div class="result"><h3>${esc(p.via)} · PK ${p.pk.toLocaleString('es-ES')}</h3>
  <div><strong>${esc(sentidoTexto(p))}</strong></div><div class="muted">${esc(p.municipio)} · ${esc(p.provincia)}${p.nombre?' · '+esc(p.nombre):''}</div>
  <div class="muted">${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}</div>${actions(p.lat,p.lon,p.via+' PK '+p.pk)}</div>`).join('');
- setMap(list[0].lat,list[0].lon,list[0].via+' PK '+list[0].pk);
+ setMap(list[0].lat,list[0].lon,list[0].via+' PK '+list[0].pk);showResults();
 }
-$('search').onclick=()=>{
- if(!DB)return;const via=norm($('via').value),pk=parseFloat(($('pk').value||'').replace(',','.'));
- if(!via||isNaN(pk)){$('status').textContent='Escribe vía y PK.';return}
+function searchPK(){
+ if(!DB){$('status').textContent='Cargando la base de PK, espera un momento…';return}
+ const via=norm($('via').value),pk=parseFloat(($('pk').value||'').replace(',','.'));
+ if(!via||isNaN(pk)){$('status').textContent='Escribe la vía y el PK y pulsa Buscar.';$('results').innerHTML='<div class="result"><h3>Faltan datos</h3>Introduce la vía y el punto kilométrico.</div>';showResults();return}
  const rows=index.get(mode+'|'+via)||[];
  let exact=rows.filter(r=>Math.abs(r[1]/1000-pk)<0.0015).map(rec);
  if(exact.length){showPK(exact,exact.length>1?'Se muestran las dos calzadas / sentidos encontrados: elige la correcta en el mapa.':'');return}
  if(!rows.length){showPK([]);return}
  const sorted=[...rows].sort((a,b)=>Math.abs(a[1]/1000-pk)-Math.abs(b[1]/1000-pk)).slice(0,4).map(rec);
  showPK(sorted,'No existe ese PK exacto en la base oficial; estos son los más cercanos de la vía. No es una interpolación.');
-};
+}
+$('search').onclick=searchPK;
+[$('via'),$('pk')].forEach(el=>el.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();searchPK()}}));
 function hav(lat1,lon1,lat2,lon2){const R=6371000,t=x=>x*Math.PI/180;const a=Math.sin(t(lat2-lat1)/2)**2+Math.cos(t(lat1))*Math.cos(t(lat2))*Math.sin(t(lon2-lon1)/2)**2;return 2*R*Math.asin(Math.sqrt(a))}
 function nearest(lat,lon){
  const best={0:[],1:[]};
@@ -176,7 +180,7 @@ $('gps').onclick=()=>{
  navigator.geolocation.getCurrentPosition(pos=>{
   const{latitude:lat,longitude:lon}=pos.coords;const list=nearest(lat,lon);
   $('results').innerHTML='<h3>PK más cercanos a tu GPS</h3>'+list.map(p=>`<div class="result"><h3>${p.modo?'🚆':'🛣'} ${esc(p.via)} · PK ${p.pk}</h3><div>${esc(sentidoTexto(p))}</div><div class="muted">${esc(p.municipio)} · ${esc(p.provincia)} · a ${Math.round(p.dist)} m</div>${actions(p.lat,p.lon,p.via+' PK '+p.pk)}</div>`).join('');
-  setMap(lat,lon,'Tu posición GPS');$('status').textContent='✅ GPS obtenido.';
+  setMap(lat,lon,'Tu posición GPS');$('status').textContent='✅ GPS obtenido.';showResults();
  },()=>{$('status').textContent='⚠ No se pudo obtener el GPS. Revisa el permiso de ubicación.'},{enableHighAccuracy:true,timeout:15000});
 };
 // Nomenclátor
@@ -236,10 +240,10 @@ $('searchRef').onclick=async()=>{
   u.search=new URLSearchParams({q,limit:'30',no_process:'municipio,provincia,comunidad autonoma,callejero,carretera,portal,expendeduria,punto_recarga_electrica',...(p?{provincia_filter:p.nombre}:{}),...(m?{municipio_filter:m.nombre}:{})});
   const j=await(await fetch(u)).json();
   const list=(Array.isArray(j)?j:[]).filter(x=>['toponimo','ngbe','poblacion'].includes(x.type));
-  if(!list.length){$('results').innerHTML='<div class="result">Sin resultados para esa referencia.</div>';return}
+  if(!list.length){$('results').innerHTML='<div class="result">Sin resultados para esa referencia.</div>';showResults();return}
   $('results').innerHTML=list.map((x,i)=>`<div class="result"><h3>${esc((x.address||'').split(',')[0])}</h3><div class="muted">${esc(x.muni||'')} · ${esc(x.province||'')}</div><button class="secondary" data-ref="${i}">Ver en el mapa</button></div>`).join('');
   document.querySelectorAll('[data-ref]').forEach(b=>b.onclick=()=>{const x=list[+b.dataset.ref];showPlace({nombre:(x.address||'').split(',')[0],tipo:'Referencia',municipio:x.muni||'',provincia:x.province||'',lat:x.lat,lon:x.lng,fuente:'CartoCiudad'})});
-  $('status').textContent='✅ '+list.length+' referencias encontradas.';
+  $('status').textContent='✅ '+list.length+' referencias encontradas.';showResults();
  }catch(e){$('status').textContent='⚠ La búsqueda de referencias necesita conexión.'}
 };
 // Coordenadas: funciones puras (inicio)
@@ -317,9 +321,10 @@ function showCoords(){
   html+='<h3>PK ferroviarios más cercanos</h3>'+near.filter(p=>p.modo).map(card).join('');
  }else html+='<div class="result">La base de PK aún se está cargando; repite la búsqueda en unos segundos para ver los PK cercanos.</div>';
  $('results').innerHTML=html;
- setMap(r.lat,r.lon,'Coordenadas '+r.lat.toFixed(6)+', '+r.lon.toFixed(6));
+ setMap(r.lat,r.lon,'Coordenadas '+r.lat.toFixed(6)+', '+r.lon.toFixed(6));showResults();
  $('status').textContent='✅ Coordenadas localizadas.'+(r.nota?' '+r.nota:'')+(r.fuera?' ⚠ Están fuera de España: los PK cercanos pueden quedar muy lejos.':'');
 }
+$('refName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('searchRef').click()}});
 $('searchCoords').onclick=showCoords;
 $('coords').addEventListener('keydown',e=>{if(e.key==='Enter')showCoords()});
 // Mapa de teselas IGN
@@ -337,7 +342,7 @@ function drawMap(){
    html+=`<img class="tile" alt="" src="${tileUrl(zoom,x,y)}" style="left:${x*256-(cx-w/2)}px;top:${y*256-(cy-h/2)}px">`;
  $('map').innerHTML=html;
 }
-function setMap(lat,lon,label){mapLat=lat;mapLon=lon;zoom=Math.max(zoom,14);$('mapInfo').textContent=label+' · '+lat.toFixed(6)+', '+lon.toFixed(6)+' · Mapa IGN/CNIG';drawMap();$('mapWrap').scrollIntoView({behavior:'smooth',block:'center'})}
+function setMap(lat,lon,label){mapLat=lat;mapLon=lon;zoom=Math.max(zoom,14);$('mapInfo').textContent=label+' · '+lat.toFixed(6)+', '+lon.toFixed(6)+' · Mapa IGN/CNIG';drawMap()}
 $('zin').onclick=()=>{zoom=Math.min(18,zoom+1);drawMap()};$('zout').onclick=()=>{zoom=Math.max(6,zoom-1);drawMap()};
 document.querySelectorAll('[data-layer]').forEach(b=>b.onclick=()=>{layer=b.dataset.layer;document.querySelectorAll('[data-layer]').forEach(x=>x.classList.toggle('active',x===b));drawMap()});
 addEventListener('resize',drawMap);drawMap();load();
